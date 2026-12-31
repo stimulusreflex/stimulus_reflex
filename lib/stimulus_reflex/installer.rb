@@ -141,6 +141,16 @@ module StimulusReflex
       @entrypoint ||= File.exist?(path) ? File.read(path) : auto_detect_entrypoint
     end
 
+    def self.prompt(*lines)
+      puts
+      puts(*lines)
+      print "> "
+
+      # Treat EOF like pressing Enter, including after the last piped answer.
+      $stdin.gets.to_s.chomp
+    end
+    private_class_method :prompt
+
     def self.auto_detect_entrypoint
       entrypoint = [
         "app/javascript",
@@ -149,12 +159,14 @@ module StimulusReflex
         "app/webpack"
       ].find { |path| File.exist?(Rails.root.join(path)) } || "app/javascript"
 
-      puts
-      puts "Where do JavaScript files live in your app? Our best guess is: \e[1m#{entrypoint}\e[22m 🤔"
-      puts "Press enter to accept this, or type a different path."
-      print "> "
-
-      input = Rails.env.test? ? "tmp/app/javascript" : $stdin.gets.chomp
+      input = if Rails.env.test?
+        "tmp/app/javascript"
+      else
+        prompt(
+          "Where do JavaScript files live in your app? Our best guess is: \e[1m#{entrypoint}\e[22m 🤔",
+          "Press enter to accept this, or type a different path."
+        )
+      end
       entrypoint = input unless input.blank?
 
       File.write(installer_entrypoint_path, entrypoint)
@@ -194,11 +206,7 @@ module StimulusReflex
         exit
       end
 
-      puts
-      puts "It looks like you're using \e[1m#{bundler}\e[22m as your bundler. Is that correct? (Y/n)"
-      print "> "
-
-      input = $stdin.gets.chomp
+      input = prompt("It looks like you're using \e[1m#{bundler}\e[22m as your bundler. Is that correct? (Y/n)")
 
       if input.downcase == "n"
         puts
